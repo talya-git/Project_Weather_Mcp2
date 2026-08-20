@@ -1,106 +1,40 @@
-# ⛅ תחזית מזג אוויר — שרת MCP
+# ⛅ Weather MCP Server
 
-<div dir="rtl">
+**Protocol:** MCP | **Python 3.11+** | **License:** MIT | **Status:** Active ✅
 
-`Protocol: MCP` &nbsp;|&nbsp; `Python 3.11+` &nbsp;|&nbsp; `License: MIT` &nbsp;|&nbsp; `Status: Active ✅`
-
-**פרויקט לימוד מעשי בפיתוח MCP (Model Context Protocol)** — סוכן חכם (Agent) מבוסס LLM, המסוגל לאחזר תחזית מזג אוויר עדכנית לערים בישראל ובארצות הברית, ולהשיב עליה בשפה טבעית וחופשית בממשק צ'אט טרמינלי.
-
-</div>
+A robust project implementing the **Model Context Protocol (MCP)** architecture — an autonomous LLM-powered agent capable of fetching up-to-date weather forecasts for cities in Israel and the United States, providing seamless natural language responses in a terminal chat interface.
 
 ---
 
-## 🎯 מטרת הפרויקט
+## Project Overview
 
-<div dir="rtl">
+This project extends LLM capabilities by granting access to external data sources that are not natively available: retrieving live forecasts from sites that lack an official public API. 
 
-לבנות שרת MCP ייעודי, ה"מקנה" ל־LLM יכולת שאינה קיימת אצלו באופן מובנה: אחזור תחזית מזג אוויר עדכנית מאתר ישראלי שאין לו ממשק API רשמי וזמין לציבור.
+The system bridges this gap using two complementary retrieval engines:
 
-הסוכן פותר אתגר זה באמצעות שני מקורות מידע משלימים:
+| # | Information Source | Mechanism & Technical Description |
+|---|---|---|
+| **1** | **Israel Server (`weather-Israel`)** | **Browser Automation (Playwright):** Launches a headless browser instance navigating to `weather2day.co.il/forecast`, locates the target city, extracts the page content, and feeds it directly to the LLM for analysis (RAG approach). |
+| **2** | **USA Server (`weather-USA`)** | **Official API REST Calls:** A lightweight server executing direct REST requests against the official National Weather Service (NWS) API. |
 
-| # | מקור | שיטת פעולה | תיאור |
-|---|------|-------------|--------|
-| 1 | **שרת ישראל** (`weather-Israel`) | אוטומציית דפדפן אמיתי באמצעות **Playwright** | פותח את [weather2day.co.il/forecast](https://weather2day.co.il/forecast), מחפש את העיר המבוקשת, בוחר אותה, ואז מחלץ את תוכן דף התחזית — כדי שה־LLM ינתח אותו בעצמו (גישת **RAG**) |
-| 2 | **שרת ארה"ב** (`weather-USA`) | קריאת API רשמית | שולף תחזית והתרעות ישירות דרך ה־API הרשמי של **NWS** (National Weather Service) |
-
-ה־**Host** מהווה את שכבת התיווך המרכזית: הוא מחבר בין כל השרתים ל־LLM (Gemini, באמצעות ממשק ה־API התואם ל־OpenAI), חושף בפניו את כלל ה־Tools הזמינים באופן אוטומטי, ומנהל לולאת שיחה דינמית — שבה ה־LLM עצמו בוחר אילו כלים להפעיל ובאיזה סדר, עד לגיבוש תשובה סופית ומדויקת.
-
-</div>
+The **Host** layer orchestrates the flow: connecting servers to the language model, dynamically exposing available tools, and managing the conversation loop until the model yields an accurate response.
 
 ---
 
-## 🧩 איך זה עובד (תרשים זרימה)
+## Workflow Architecture
 
 ```text
-"משתמש → "מה התחזית בתל אביב?
+User: "What's the weather in Tel Aviv?"
     │
     ▼
-Host  →  LLM (Gemini) בוחר להפעיל Tools
+Host ◄──► LLM autonomously selects and executes tools
     │
     ▼
-(שרת ישראל, בזה אחר זה)
-open → enter("תל אביב") → select → get_content
+Israel Server (Sequential pipeline):
+open ──► enter("Tel Aviv") ──► select ──► get_content
     │
     ▼
-LLM (RAG) — חוזר לתוכן התחזית
+Content analysis (RAG) by LLM
     │
     ▼
-✨ LLM כותב תשובה בשפה חופשית בצ'אט
-```
-
----
-
-## 💬 דוגמאות שימוש
-
-<div dir="rtl">
-
-### תחזית ישראלית (Playwright + RAG)
-
-- `"מה התחזית בתל אביב?"`
-- `"תגידי לי אם צריך מטריה מחר בחיפה"`
-- `"תפתחי לי את התחזית לבאר שבע"`
-
-### תחזית והתרעות בארה"ב (NWS API)
-
-</div>
-
-- `"What's the weather forecast for San Francisco?"` *(latitude/longitude)*
-- `"Are there any weather alerts in California?"`
-- `"Show me active weather alerts for NY"`
-
----
-
-## 🛠️ ארכיטקטורה טכנית
-
-<div dir="rtl">
-
-| רכיב | תפקיד |
-|------|-------|
-| **Host** | מרכז את השיחה, מחבר בין ה־LLM לשני שרתי ה־MCP, ומנהל את לולאת ה־Tool-Calling |
-| **LLM (Gemini)** | מקבל את רשימת ה־Tools הזמינים ומחליט אוטונומית אילו להפעיל, באיזה סדר, ועם אילו פרמטרים |
-| **weather-Israel** | שרת MCP שמפעיל Playwright, מדמה משתמש אמיתי בדפדפן, וממיר את תוכן הדף לטקסט הניתן לניתוח |
-| **weather-USA** | שרת MCP קליל שמבצע קריאות REST ישירות ל־API של NWS |
-
-</div>
-
----
-
-## 📝 הערות ולקחים מהפרויקט
-
-<div dir="rtl">
-
-- ההחלטה אילו Tools להפעיל ובאיזה סדר מתקבלת אך ורק על ידי ה־LLM עצמו — לא נכתבה שום לוגיקת שיחה ידנית או נוקשה; הבחירה נעשית באופן דינמי, בזמן ריצה, בהתאם לכוונת המשתמש בפועל.
-- כל אחד משני קבצי השרת מתפקד כתהליך (Process) עצמאי ונפרד, ולכן כל מצב פנימי משותף (למשל, מופע הדפדפן הפתוח) שמור אך ורק בתוך השרת הרלוונטי, ואינו משותף בין השניים.
-- השילוב בין אוטומציית דפדפן (Browser Automation) לבין קריאת API רשמית ממחיש כיצד ניתן להעניק ל־LLM יכולות "עולם אמיתי", גם כאשר לא קיים מקור מידע רשמי וזמין.
-
-</div>
-
----
-
-<div dir="rtl" align="center">
-
-נבנה כפרויקט לימוד מעשי ב־**Model Context Protocol** 🔌
-
-### נוצר ע"י **רבקי טולידאנו** 💛
-
-</div>
+✨ Final response generated in natural language
